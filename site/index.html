@@ -43,6 +43,11 @@
   .foot { color: var(--muted); font-size: 13px; line-height: 1.65; margin-top: 22px; }
   svg { width: 100%; height: 90px; display: block; }
   .err { color: #ff8a7a; }
+  .parallel { border: 1px dashed var(--gold); border-radius: 12px; padding: 14px 16px; margin-top: 16px; background: rgba(242,193,78,.06); }
+  .parallel h3 { color: var(--gold); margin-bottom: 6px; }
+  .par-big { font-size: 15px; color: var(--muted); }
+  .par-big b { color: var(--text); font-size: 23px; }
+  .par-prem { color: var(--gold); font-weight: 700; }
 </style>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -58,6 +63,13 @@
   <div class="card">
     <div class="rate-big">Today: <b id="rateLine">loading the rate…</b></div>
     <div class="rate-sub" id="rateSub"></div>
+
+    <div class="parallel" id="parPanel">
+      <h3>Parallel market (estimate)</h3>
+      <div class="par-big" id="parLine">loading the parallel estimate…</div>
+      <div class="rate-sub" id="parSub"></div>
+      <div class="rate-sub">This is an estimate read from live peer-to-peer ads — the street cost of a dollar. It is <b>not</b> a CBN rate, and your bank or transfer app will quote its own price.</div>
+    </div>
     <svg id="chart" viewBox="0 0 640 90" preserveAspectRatio="none" style="margin-top:12px"></svg>
     <div class="rate-sub" id="chartSub"></div>
 
@@ -76,6 +88,7 @@
     </div>
     <div class="chips" id="chips"></div>
     <div class="result" id="result"></div>
+    <div class="rate-sub">Conversions on this page use the official rate above. The parallel figure is shown for reference only.</div>
     <button class="main" id="btnCopy">Copy this result</button>
   </div>
 
@@ -85,9 +98,10 @@
     <div class="rate-sub" style="margin-top:10px">Rough Lagos ballparks, November 2026 — prices move, sometimes weekly. Treat these as a feel for the money, not a price list.</div>
   </div>
 
-  <p class="foot"><b>Honest notes.</b> The rate is the official mid-market rate (sources: ExchangeRate-API open feed, cross-checked with a second public feed), updated daily. The <b>parallel/street rate is usually different</b> — often higher — and this tool doesn't quote it, because no reliable public feed publishes it. If someone shows you a single "true" rate without a source, be suspicious. Built by Bangees.</p>
+  <p class="foot"><b>Honest notes.</b> The headline rate is the official mid-market rate (sources: ExchangeRate-API open feed, cross-checked with a second public feed), updated daily. Beside it, the <b>parallel market panel</b> shows an estimate read live from Binance P2P USDT ads (the median ad price) — the street cost of a dollar, not a CBN rate. For other currencies the parallel figure is estimated from the dollar's parallel premium, and it says so. If the P2P feed returns nothing, the panel says "unavailable" rather than guessing. If someone shows you a single "true" rate without a source, be suspicious. Built by Bangees.</p>
 </div>
 
+<script src="parallel-helpers.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmtNGN = (v) => "₦" + v.toLocaleString("en-NG", { maximumFractionDigits: v < 100 ? 2 : 0 });
@@ -112,6 +126,45 @@ const PRICES = [
 
 let RATES = null; // per-USD rates from the feed: {NGN: 1352.7, EUR: 0.92, ...}
 let lastNGN = 0;
+let PARALLEL = null; // { rate: NGN per $1 (P2P median), at: Date } — in-session only, set once from a successful fetch
+let PARALLEL_FAILED = false; // true only after a fetch attempt came back unusable
+
+const CUR_SYM = { USD: "$", GBP: "£", EUR: "€", AED: "د.إ", CAD: "$", CNY: "¥" };
+
+function renderParallel() {
+  const line = $("parLine"), sub = $("parSub");
+  if (!PARALLEL) {
+    if (PARALLEL_FAILED) {
+      line.textContent = "Parallel rate unavailable right now";
+      sub.textContent = "Source: Binance P2P USDT ads · the feed returned nothing usable, so no number is shown rather than a guessed one.";
+    } else {
+      line.textContent = "loading the parallel estimate…";
+      sub.textContent = "";
+    }
+    return;
+  }
+  if (!RATES) { line.textContent = "loading the parallel estimate…"; sub.textContent = ""; return; }
+  // The panel tracks the selected currency; NGN selection shows the $ reference.
+  const cur = $("cur").value === "NGN" ? "USD" : $("cur").value;
+  const officialPerUnit = RATES.NGN / RATES[cur]; // official NGN price of 1 unit of cur
+  const par = cur === "USD"
+    ? PARALLEL.rate
+    : NLParallel.deriveParallel(officialPerUnit, PARALLEL.rate, RATES.NGN);
+  const prem = NLParallel.premiumPct(par, officialPerUnit);
+  const hhmm = PARALLEL.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  line.innerHTML = `Parallel: <b>${CUR_SYM[cur]}1 ≈ ${fmtNGN(par)}</b>` +
+    (prem !== null ? ` &nbsp;<span class="par-prem">${prem >= 0 ? "+" : ""}${prem.toFixed(1)}% vs official</span>` : "");
+  sub.textContent = (cur === "USD"
+    ? "Source: Binance P2P USDT ads (median ad price)"
+    : "Estimated from the USD parallel premium applied to the official " + cur + " rate") +
+    " · updated " + hhmm;
+}
+
+async function loadParallel() {
+  const res = await NLParallel.fetchParallelUSD(window.fetch.bind(window));
+  if (res) { PARALLEL = res; } else { PARALLEL_FAILED = true; }
+  renderParallel();
+}
 
 function convert() {
   if (!RATES) return;
@@ -130,6 +183,7 @@ function convert() {
   $("buys").innerHTML = show.length
     ? show.map(r => `<div><span>${r.label}</span><b>× ${r.n >= 100 ? Math.round(r.n).toLocaleString() : r.n.toFixed(1)}</b></div>`).join("")
     : `<div><span>Enter an amount to see its Lagos weight.</span></div>`;
+  renderParallel();
 }
 
 $("chips").innerHTML = [10, 50, 100, 500, 1000].map(v => `<button class="chip" data-v="${v}">$${v}</button>`).join("");
@@ -199,6 +253,7 @@ async function loadHistory() {
 }
 
 loadRate();
+loadParallel();
 loadHistory();
 </script>
 
