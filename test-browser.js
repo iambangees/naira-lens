@@ -1,8 +1,9 @@
 /* Naira Lens — headless browser tests.
    All external APIs are intercepted and mocked:
    - official feed (open.er-api.com): $1 = ₦1,000 exactly, for clean maths
-   - Binance P2P: pass 1 returns ads 1480/1485/1490 (median 1485, premium +48.5%);
-                   pass 2 returns zero ads (the geo-filtered reality) -> unavailable state
+   - FX relay (naira-lens-fx worker): pass 1 returns a Luno-shaped payload with
+     mid ₦1,485 (premium +48.5%); pass 2 returns 502 (relay failure shape)
+     -> unavailable state
    - fawaz history feed: aborted (chart simply stays empty) */
 const puppeteer = require("/home/hatch/workspace/demo-video/node_modules/puppeteer");
 const http = require("http");
@@ -34,7 +35,14 @@ const OFFICIAL = JSON.stringify({
   rates: { USD: 1, NGN: 1000, EUR: 0.92, GBP: 0.8, AED: 3.6725, CAD: 1.4, CNY: 7.1 }
 });
 
-async function newMockedPage(browser, p2pPayload) {
+/* The relay's success shape (worker/worker.js): mid = (bid + ask) / 2. */
+const RELAY_OK = JSON.stringify({
+  pair: "USDTNGN", bid: 1484.99, ask: 1485.01, last: 1485.0,
+  mid: 1485, timestamp: 1796853298099, source: "Luno"
+});
+const RELAY_DOWN = JSON.stringify({ error: "luno ticker unavailable", source: "Luno" });
+
+async function newMockedPage(browser, relay) {
   const page = await browser.newPage();
   await page.setRequestInterception(true);
   const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -44,8 +52,8 @@ async function newMockedPage(browser, p2pPayload) {
       req.respond({ status: 204, headers: CORS, body: "" });
     } else if (url.includes("open.er-api.com")) {
       req.respond({ status: 200, contentType: "application/json", headers: CORS, body: OFFICIAL });
-    } else if (url.includes("p2p.binance.com")) {
-      req.respond({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(p2pPayload) });
+    } else if (url.includes("naira-lens-fx.iambangees.workers.dev")) {
+      req.respond({ status: relay.status, contentType: "application/json", headers: CORS, body: relay.body });
     } else if (url.includes("jsdelivr.net")) {
       req.abort(); // history feed: page must cope without it
     } else {
@@ -62,21 +70,22 @@ async function newMockedPage(browser, p2pPayload) {
     args: ["--no-sandbox", "--disable-dev-shm-usage"]
   });
 
-  /* ---------- pass 1: ads present ---------- */
+  /* ---------- pass 1: relay returns a live mid price ---------- */
   const errors = [];
-  let page = await newMockedPage(browser, { code: "000000", success: true, total: 3, data: [
-    { adv: { price: "1480" } }, { adv: { price: "1490" } }, { adv: { price: "1485" } }
-  ]});
+  let page = await newMockedPage(browser, { status: 200, body: RELAY_OK });
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
   await page.goto("http://127.0.0.1:8911/", { waitUntil: "networkidle2", timeout: 60000 });
   await page.waitForFunction(() => document.getElementById("parLine").textContent.includes("1,485"), { timeout: 15000 }).catch(() => {});
   const par = await page.evaluate(() => document.getElementById("parLine").textContent);
   const parSub = await page.evaluate(() => document.getElementById("parSub").textContent);
-  log("panel renders median ₦1,485", par.includes("₦1,485"), par);
+  log("panel renders the relay mid ₦1,485", par.includes("₦1,485"), par);
   log("panel shows premium +48.5% vs official", par.includes("+48.5%"), par);
-  log("panel labels the source", parSub.includes("Binance P2P USDT ads"), parSub);
+  log("panel labels the source (Luno via relay)", parSub.includes("Luno USDT/NGN (mid-price) via Naira Lens relay"), parSub);
   log("panel shows an updated time", /updated \d{2}:\d{2}/.test(parSub), parSub);
-  log("panel carries the not-a-CBN-rate note", await page.evaluate(() => document.getElementById("parPanel").textContent.includes("not") && document.getElementById("parPanel").textContent.includes("CBN")));
+  log("panel note names Luno and the not-a-CBN-rate caveat", await page.evaluate(() => {
+    const t = document.getElementById("parPanel").textContent;
+    return t.includes("Luno") && t.includes("not") && t.includes("CBN");
+  }));
 
   /* conversion smoke check: default 100 USD at official ₦1,000 = ₦100,000 */
   const result = await page.evaluate(() => document.getElementById("result").textContent);
@@ -94,17 +103,17 @@ async function newMockedPage(browser, p2pPayload) {
   log("no page errors (pass 1)", errors.length === 0, errors.join(" | "));
   await page.close();
 
-  /* ---------- pass 2: zero ads (geo-filtered reality) ---------- */
-  page = await newMockedPage(browser, { code: "000000", success: true, total: 0, data: [] });
+  /* ---------- pass 2: relay down (502) ---------- */
+  page = await newMockedPage(browser, { status: 502, body: RELAY_DOWN });
   await page.goto("http://127.0.0.1:8911/", { waitUntil: "networkidle2", timeout: 60000 });
   await page.waitForFunction(() => document.getElementById("parLine").textContent.includes("unavailable"), { timeout: 15000 }).catch(() => {});
   const par2 = await page.evaluate(() => document.getElementById("parLine").textContent);
   const parPanel2 = await page.evaluate(() => document.getElementById("parPanel").textContent);
-  log("zero ads -> 'Parallel rate unavailable right now'", par2.includes("Parallel rate unavailable right now"), par2);
-  log("zero ads -> no fabricated number in panel", !/₦\d/.test(parPanel2), parPanel2.slice(0, 120));
-  log("zero ads -> premium hidden", !parPanel2.includes("% vs official"), parPanel2.slice(0, 120));
+  log("relay down -> 'Parallel rate unavailable right now'", par2.includes("Parallel rate unavailable right now"), par2);
+  log("relay down -> no fabricated number in panel", !/₦\d/.test(parPanel2), parPanel2.slice(0, 120));
+  log("relay down -> premium hidden", !parPanel2.includes("% vs official"), parPanel2.slice(0, 120));
   const result2 = await page.evaluate(() => document.getElementById("result").textContent);
-  log("official conversion still works when P2P is empty", result2.includes("₦100,000"), result2);
+  log("official conversion still works when the relay is down", result2.includes("₦100,000"), result2);
   await page.close();
 
   await browser.close();

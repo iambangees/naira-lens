@@ -16,63 +16,63 @@ function ok(name, cond, extra) {
   console.log((cond ? "PASS" : "FAIL") + " — " + name + (cond ? "" : " :: " + (extra || "")));
 }
 
+/* A relay payload in the exact shape worker/worker.js serves:
+   mid is computed relay-side as (bid + ask) / 2 = (1487.05 + 1487.06) / 2. */
+const RELAY_OK = {
+  pair: "USDTNGN", bid: 1487.05, ask: 1487.06, last: 1487.05,
+  mid: (1487.05 + 1487.06) / 2, timestamp: 1796853298099, source: "Luno"
+};
+
 (async () => {
-  /* median */
-  eq("median odd count", H.median([1480, 1485, 1490]), 1485);
-  eq("median even count", H.median([1400, 1500]), 1450);
-  eq("median single", H.median([1478]), 1478);
-  eq("median filters junk", H.median([0, -5, "x", null, 1485, NaN]), 1485);
-  eq("median empty -> null", H.median([]), null);
-  eq("median non-array -> null", H.median("1485"), null);
-  eq("median unsorted", H.median([1490, 1480, 1485]), 1485);
+  /* parseRelayPayload */
+  const parsed = H.parseRelayPayload(RELAY_OK);
+  eq("parse takes mid as the rate", parsed && parsed.rate, (1487.05 + 1487.06) / 2);
+  eq("parse keeps bid", parsed && parsed.bid, 1487.05);
+  eq("parse keeps ask", parsed && parsed.ask, 1487.06);
+  eq("parse keeps last", parsed && parsed.last, 1487.05);
+  eq("parse accepts string numbers", (H.parseRelayPayload({ ...RELAY_OK, mid: "1487.055" }) || {}).rate, 1487.055);
+  eq("parse wrong pair -> null", H.parseRelayPayload({ ...RELAY_OK, pair: "BTCNGN" }), null);
+  eq("parse missing mid -> null", H.parseRelayPayload({ pair: "USDTNGN", bid: 1, ask: 2 }), null);
+  eq("parse zero mid -> null", H.parseRelayPayload({ ...RELAY_OK, mid: 0 }), null);
+  eq("parse negative mid -> null", H.parseRelayPayload({ ...RELAY_OK, mid: -5 }), null);
+  eq("parse non-numeric mid -> null", H.parseRelayPayload({ ...RELAY_OK, mid: "soon" }), null);
+  eq("parse relay error body -> null", H.parseRelayPayload({ error: "luno ticker unavailable", source: "Luno" }), null);
+  eq("parse null -> null", H.parseRelayPayload(null), null);
+  eq("parse non-object -> null", H.parseRelayPayload("1487"), null);
 
   /* premium */
   eq("premium exact 50%", H.premiumPct(1500, 1000), 50);
   eq("premium zero gap", H.premiumPct(1000, 1000), 0);
-  near("premium realistic", H.premiumPct(1485, 1364.29), ((1485 - 1364.29) / 1364.29) * 100);
-  eq("premium bad official -> null", H.premiumPct(1485, 0), null);
+  near("premium realistic", H.premiumPct(1487.055, 1364.29), ((1487.055 - 1364.29) / 1364.29) * 100);
+  eq("premium bad official -> null", H.premiumPct(1487.055, 0), null);
   eq("premium bad parallel -> null", H.premiumPct("x", 1000), null);
 
   /* cross-currency derivation (exact arithmetic) */
-  eq("derive USD identity", H.deriveParallel(1000, 1485, 1000), 1485);
+  eq("derive USD identity", H.deriveParallel(1000, 1487.055, 1000), 1487.055);
   eq("derive exact double", H.deriveParallel(2000, 1500, 1000), 3000);
-  // GBP: official £1 = ₦1750, USD parallel premium ratio 1485/1364.29
-  near("derive GBP from USD premium", H.deriveParallel(1750, 1485, 1364.29), 1750 * (1485 / 1364.29));
-  eq("derive bad input -> null", H.deriveParallel(1750, 1485, 0), null);
-
-  /* extractAdPrices */
-  const payload = { data: [
-    { adv: { price: "1480.00" } }, { adv: { price: "1490" } },
-    { adv: { price: "oops" } }, { adv: {} }, {}, { adv: { price: "1485.5" } }
-  ]};
-  eq("extract keeps valid prices", JSON.stringify(H.extractAdPrices(payload)), JSON.stringify([1480, 1490, 1485.5]));
-  eq("extract empty payload -> []", JSON.stringify(H.extractAdPrices({ data: [] })), "[]");
-  eq("extract garbage -> []", JSON.stringify(H.extractAdPrices(null)), "[]");
+  // GBP: official £1 = ₦1750, USD parallel premium ratio 1487.055/1364.29
+  near("derive GBP from USD premium", H.deriveParallel(1750, 1487.055, 1364.29), 1750 * (1487.055 / 1364.29));
+  eq("derive bad input -> null", H.deriveParallel(1750, 1487.055, 0), null);
 
   /* fetchParallelUSD with a mock fetch */
   let seen = null;
   const mockFetch = (url, opts) => {
     seen = { url, opts };
-    return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: [
-      { adv: { price: "1490" } }, { adv: { price: "1480" } }, { adv: { price: "1485" } }
-    ]})});
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(RELAY_OK) });
   };
   const res = await H.fetchParallelUSD(mockFetch);
-  eq("fetchParallelUSD median of ads", res && res.rate, 1485);
+  eq("fetchParallelUSD returns the relay mid", res && res.rate, (1487.05 + 1487.06) / 2);
   ok("fetchParallelUSD stamps a Date", res && res.at instanceof Date);
-  eq("fetchParallelUSD hits the P2P endpoint", seen.url, H.P2P_URL);
-  eq("fetchParallelUSD uses POST", seen.opts.method, "POST");
-  const body = JSON.parse(seen.opts.body);
-  eq("P2P body asset", body.asset, "USDT");
-  eq("P2P body fiat", body.fiat, "NGN");
-  eq("P2P body tradeType BUY", body.tradeType, "BUY");
-  eq("P2P body rows 10", body.rows, 10);
-  eq("P2P body page 1", body.page, 1);
+  eq("fetchParallelUSD hits the relay URL", seen.url, H.RELAY_URL);
+  eq("relay URL is the naira-lens-fx worker", H.RELAY_URL, "https://naira-lens-fx.iambangees.workers.dev/");
+  ok("fetchParallelUSD is a plain GET (no POST body)", !seen.opts || !seen.opts.method || seen.opts.method === "GET");
 
-  const zeroAds = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ code: "000000", data: [], total: 0, success: true }) });
-  eq("zero ads -> null (never fabricated)", await H.fetchParallelUSD(zeroAds), null);
-  const notOk = () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
-  eq("HTTP failure -> null", await H.fetchParallelUSD(notOk), null);
+  const relayDown = () => Promise.resolve({ ok: false, status: 502, json: () => Promise.resolve({ error: "luno ticker unavailable", source: "Luno" }) });
+  eq("relay 502 -> null (never fabricated)", await H.fetchParallelUSD(relayDown), null);
+  const relayGarbage = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ error: "luno ticker unavailable", source: "Luno" }) });
+  eq("relay 200 with error body -> null", await H.fetchParallelUSD(relayGarbage), null);
+  const badMid = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ ...RELAY_OK, mid: "soon" }) });
+  eq("relay 200 with unusable mid -> null", await H.fetchParallelUSD(badMid), null);
   const boom = () => Promise.reject(new Error("network"));
   eq("network throw -> null", await H.fetchParallelUSD(boom), null);
 
