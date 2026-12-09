@@ -1,31 +1,26 @@
 /* Naira Lens — parallel-market helpers.
-   Pure, testable functions for the Binance P2P parallel-rate estimate.
-   Loaded by index.html in the browser; required by test-unit.js in Node. */
+   Pure, testable functions for the Luno-based parallel-rate estimate.
+   Loaded by index.html in the browser; required by test-unit.js in Node.
+
+   The browser cannot call api.luno.com directly (Luno sends no CORS
+   headers), so the page reads Luno's USDT/NGN mid-price through the tiny
+   Naira Lens relay Worker (see worker/ in this repo), which fetches the
+   Luno ticker server-side and re-serves it with CORS open. */
 (function (global) {
   "use strict";
 
-  var P2P_URL = "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search";
+  var RELAY_URL = "https://naira-lens-fx.iambangees.workers.dev/";
 
-  /* Median of the usable numbers in `values` (finite and > 0). null if none. */
-  function median(values) {
-    if (!Array.isArray(values)) return null;
-    var nums = values.map(Number).filter(function (v) { return isFinite(v) && v > 0; });
-    if (!nums.length) return null;
-    nums.sort(function (a, b) { return a - b; });
-    var mid = Math.floor(nums.length / 2);
-    return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
-  }
-
-  /* Extract numeric prices from a Binance P2P adv/search payload.
-     Returns [] for anything malformed — never guesses. */
-  function extractAdPrices(payload) {
-    if (!payload || !Array.isArray(payload.data)) return [];
-    var out = [];
-    payload.data.forEach(function (row) {
-      var p = row && row.adv ? Number(row.adv.price) : NaN;
-      if (isFinite(p) && p > 0) out.push(p);
-    });
-    return out;
+  /* Parse a relay payload into { rate, bid, ask, last } where rate is the
+     mid-price. Returns null for anything malformed — wrong pair, missing
+     or unusable mid — never guesses. */
+  function parseRelayPayload(payload) {
+    if (!payload || typeof payload !== "object") return null;
+    if (payload.pair !== "USDTNGN") return null;
+    var mid = Number(payload.mid);
+    if (!isFinite(mid) || mid <= 0) return null;
+    function pos(v) { var n = Number(v); return isFinite(n) && n > 0 ? n : null; }
+    return { rate: mid, bid: pos(payload.bid), ask: pos(payload.ask), last: pos(payload.last) };
   }
 
   /* Premium of the parallel rate over the official rate, in percent.
@@ -47,34 +42,24 @@
     return officialPerUnit * (parallelUSD / officialUSD);
   }
 
-  /* Fetch the parallel USD rate: the median NGN price across the top
-     Binance P2P USDT ads on the BUY side (buyers paying NGN per USDT —
-     the street cost of a dollar). Resolves to { rate, at } on success,
-     or null on ANY failure: network error, bad status, zero ads, or
-     unusable prices. Never fabricates a number. */
+  /* Fetch the parallel USD rate: Luno's USDT/NGN mid-price, read through
+     the Naira Lens relay (USDT trades within a whisker of $1, so its naira
+     mid-price is the street cost of a dollar). Resolves to { rate, at }
+     on success, or null on ANY failure: network error, bad status, or an
+     unusable payload. Never fabricates a number. */
   function fetchParallelUSD(fetchImpl) {
-    var body = {
-      asset: "USDT", fiat: "NGN", merchantCheck: false,
-      page: 1, rows: 10, payTypes: [], publisherType: null,
-      tradeType: "BUY"
-    };
-    return fetchImpl(P2P_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function (r) {
+    return fetchImpl(RELAY_URL).then(function (r) {
       if (!r || !r.ok) return null;
       return r.json();
     }).then(function (payload) {
-      var rate = median(extractAdPrices(payload));
-      return rate === null ? null : { rate: rate, at: new Date() };
+      var parsed = parseRelayPayload(payload);
+      return parsed === null ? null : { rate: parsed.rate, at: new Date() };
     }).catch(function () { return null; });
   }
 
   var api = {
-    P2P_URL: P2P_URL,
-    median: median,
-    extractAdPrices: extractAdPrices,
+    RELAY_URL: RELAY_URL,
+    parseRelayPayload: parseRelayPayload,
     premiumPct: premiumPct,
     deriveParallel: deriveParallel,
     fetchParallelUSD: fetchParallelUSD
