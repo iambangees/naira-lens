@@ -48,6 +48,18 @@
   .par-big { font-size: 15px; color: var(--muted); }
   .par-big b { color: var(--text); font-size: 23px; }
   .par-prem { color: var(--gold); font-weight: 700; }
+
+  /* Responsive pass: mobile / tablet / desktop */
+  img{max-width:100%;height:auto}
+  .chip{min-height:40px;padding:9px 14px}
+  button.main{min-height:48px}
+  .result{font-size:clamp(26px,6vw,34px);overflow-wrap:anywhere}
+  .rate-big b,.par-big b{overflow-wrap:anywhere}
+  .conv input,.conv select{min-width:0}
+  .bangees-more a{display:inline-block;padding:10px 8px}
+  @media (min-width:700px){.wrap{max-width:880px;padding:36px 24px 64px}h1{font-size:clamp(36px,4.5vw,44px)}.tag{max-width:72ch;font-size:17px}.hero-img{max-width:860px;margin-inline:auto}}
+  @media (min-width:1024px){.wrap{max-width:1120px;display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}.wrap>h1,.wrap>.tag,.wrap>.hero-img,.wrap>.foot{grid-column:1/-1}.wrap>.card{margin-top:0;min-width:0}.tag{margin-bottom:2px}.foot{margin-top:4px}}
+  @media (max-width:520px){.wrap{padding:20px 12px 44px}.card{padding:16px}.conv input{flex:1 1 150px}.conv select{flex:1 1 120px}.buys div{flex-wrap:wrap}}
 </style>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
