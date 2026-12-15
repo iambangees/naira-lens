@@ -41,7 +41,7 @@
   .buys b { color: var(--gold); white-space: nowrap; }
   .buys span { color: var(--muted); }
   .foot { color: var(--muted); font-size: 13px; line-height: 1.65; margin-top: 22px; }
-  svg { width: 100%; height: 90px; display: block; }
+  #chart { width: 100%; height: 90px; display: block; }
   .err { color: #ff8a7a; }
   .parallel { border: 1px dashed var(--gold); border-radius: 12px; padding: 14px 16px; margin-top: 16px; background: rgba(242,193,78,.06); }
   .parallel h3 { color: var(--gold); margin-bottom: 6px; }
@@ -49,6 +49,15 @@
   .par-big b { color: var(--text); font-size: 23px; }
   .par-prem { color: var(--gold); font-weight: 700; }
 
+  .ic{flex:none;vertical-align:-.22em;width:auto;height:auto}
+  .brand{display:flex;gap:14px;align-items:center}.brand-tile{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;color:#07130b;background:linear-gradient(145deg,#7ee2a8,#3ecf6e 55%,#f2c14e);box-shadow:0 14px 30px rgba(62,207,110,.25)}
+  .card{box-shadow:0 18px 42px rgba(0,0,0,.22);animation:rise .45s ease both}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  button{display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .18s,border-color .18s,background .18s}button:hover{transform:translateY(-1px)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid rgba(62,207,110,.5);outline-offset:2px}
+  .rate-big,.par-big{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.rate-big .ic{color:var(--accent)}.par-big .ic{color:var(--gold)}
+  h3,label{display:flex;align-items:center;gap:7px}h3 .ic,label .ic{color:var(--accent)}.parallel h3 .ic{color:var(--gold)}
+  .buys div{align-items:center}.buys span{display:flex;align-items:center;gap:9px}.buys span .ic{color:var(--accent)}
+  .chip .ic{color:var(--gold)}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   /* Responsive pass: mobile / tablet / desktop */
   img{max-width:100%;height:auto}
   .chip{min-height:40px;padding:9px 14px}
@@ -68,16 +77,16 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Naira Lens</h1>
+  <div class="brand"><span class="brand-tile" data-icon="lensSwap" data-icon-size="31"></span><h1>Naira Lens</h1></div>
   <p class="tag">A dollar figure means nothing until you see it in naira — and in Lagos prices. Live official rate, a 90-day view, and what your money actually buys.</p>
   <img class="hero-img" src="banner.png" alt="Lagos skyline with naira and dollar symbols">
 
   <div class="card">
-    <div class="rate-big">Today: <b id="rateLine">loading the rate…</b></div>
+    <div class="rate-big"><span data-icon="bank" data-icon-size="21"></span>Today: <b id="rateLine">loading the rate…</b></div>
     <div class="rate-sub" id="rateSub"></div>
 
     <div class="parallel" id="parPanel">
-      <h3>Parallel market (estimate)</h3>
+      <h3><span data-icon="street" data-icon-size="18"></span>Parallel market (estimate)</h3>
       <div class="par-big" id="parLine">loading the parallel estimate…</div>
       <div class="rate-sub" id="parSub"></div>
       <div class="rate-sub">This is an estimate from the live USDT price on Luno, a Nigerian crypto exchange — a good street-level guide to the cost of a dollar. It is <b>not</b> a CBN rate, and your bank or transfer app will quote its own price.</div>
@@ -85,7 +94,7 @@
     <svg id="chart" viewBox="0 0 640 90" preserveAspectRatio="none" style="margin-top:12px"></svg>
     <div class="rate-sub" id="chartSub"></div>
 
-    <label for="amt">Amount</label>
+    <label for="amt"><span data-icon="amount" data-icon-size="16"></span>Amount</label>
     <div class="conv">
       <input type="number" id="amt" value="100" min="0" step="any">
       <select id="cur">
@@ -101,39 +110,41 @@
     <div class="chips" id="chips"></div>
     <div class="result" id="result"></div>
     <div class="rate-sub">Conversions on this page use the official rate above. The parallel figure is shown for reference only.</div>
-    <button class="main" id="btnCopy">Copy this result</button>
+    <button class="main" id="btnCopy"><span data-icon="copy" data-icon-size="18"></span>Copy this result</button>
   </div>
 
   <div class="card">
-    <h3>What that buys in Lagos</h3>
+    <h3><span data-icon="basket" data-icon-size="18"></span>What that buys in Lagos</h3>
     <div class="buys" id="buys"></div>
     <div class="rate-sub" style="margin-top:10px">Rough Lagos ballparks, November 2026 — prices move, sometimes weekly. Treat these as a feel for the money, not a price list.</div>
   </div>
 
-  <p class="foot"><b>Honest notes.</b> The headline rate is the official mid-market rate (sources: ExchangeRate-API open feed, cross-checked with a second public feed), updated daily. Beside it, the <b>parallel market panel</b> shows an estimate from Luno's live USDT/NGN price (the mid-price, fetched through a small relay because Luno doesn't let browsers call it directly) — the street cost of a dollar, not a CBN rate. For other currencies the parallel figure is estimated from the dollar's parallel premium, and it says so. If the feed returns nothing, the panel says "unavailable" rather than guessing. If someone shows you a single "true" rate without a source, be suspicious. Built by Bangees.</p>
+  <p class="foot"><span data-icon="info" data-icon-size="16"></span> <b>Honest notes.</b> The headline rate is the official mid-market rate (sources: ExchangeRate-API open feed, cross-checked with a second public feed), updated daily. Beside it, the <b>parallel market panel</b> shows an estimate from Luno's live USDT/NGN price (the mid-price, fetched through a small relay because Luno doesn't let browsers call it directly) — the street cost of a dollar, not a CBN rate. For other currencies the parallel figure is estimated from the dollar's parallel premium, and it says so. If the feed returns nothing, the panel says "unavailable" rather than guessing. If someone shows you a single "true" rate without a source, be suspicious. Built by Bangees.</p>
 </div>
 
+<script src="icons.js"></script>
 <script src="parallel-helpers.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+NairaIcons.hydrate();
 const fmtNGN = (v) => "₦" + v.toLocaleString("en-NG", { maximumFractionDigits: v < 100 ? 2 : 0 });
 const fmtNum = (v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 // Rough Lagos prices (NGN), November 2026 ballparks.
 const PRICES = [
-  { label: "months of national minimum wage (₦70,000)", price: 70000 },
-  { label: "50kg bags of rice", price: 65000 },
-  { label: "whole chickens", price: 18000 },
-  { label: "Bolt rides, Ikeja → Lekki", price: 12000 },
-  { label: "crates of eggs (30)", price: 6000 },
-  { label: "cinema tickets", price: 6000 },
-  { label: "10GB mobile data bundles", price: 3500 },
-  { label: "plates of jollof at a buka", price: 2500 },
-  { label: "haircuts", price: 2000 },
-  { label: "loaves of bread", price: 1800 },
-  { label: "litres of petrol", price: 950 },
-  { label: "danfo bus rides", price: 500 },
-  { label: "bags of sachet water (20 sachets)", price: 500 },
+  { icon: "briefcase", label: "months of national minimum wage (₦70,000)", price: 70000 },
+  { icon: "bag", label: "50kg bags of rice", price: 65000 },
+  { icon: "chicken", label: "whole chickens", price: 18000 },
+  { icon: "car", label: "Bolt rides, Ikeja → Lekki", price: 12000 },
+  { icon: "egg", label: "crates of eggs (30)", price: 6000 },
+  { icon: "ticket", label: "cinema tickets", price: 6000 },
+  { icon: "signal", label: "10GB mobile data bundles", price: 3500 },
+  { icon: "plate", label: "plates of jollof at a buka", price: 2500 },
+  { icon: "scissors", label: "haircuts", price: 2000 },
+  { icon: "bread", label: "loaves of bread", price: 1800 },
+  { icon: "fuel", label: "litres of petrol", price: 950 },
+  { icon: "bus", label: "danfo bus rides", price: 500 },
+  { icon: "droplet", label: "bags of sachet water (20 sachets)", price: 500 },
 ];
 
 let RATES = null; // per-USD rates from the feed: {NGN: 1352.7, EUR: 0.92, ...}
@@ -147,7 +158,7 @@ function renderParallel() {
   const line = $("parLine"), sub = $("parSub");
   if (!PARALLEL) {
     if (PARALLEL_FAILED) {
-      line.textContent = "Parallel rate unavailable right now";
+      line.innerHTML = NairaIcons.icon("alert",20) + "Parallel rate unavailable right now";
       sub.textContent = "Source: Luno USDT/NGN (mid-price) via Naira Lens relay · the feed returned nothing usable, so no number is shown rather than a guessed one.";
     } else {
       line.textContent = "loading the parallel estimate…";
@@ -164,7 +175,7 @@ function renderParallel() {
     : NLParallel.deriveParallel(officialPerUnit, PARALLEL.rate, RATES.NGN);
   const prem = NLParallel.premiumPct(par, officialPerUnit);
   const hhmm = PARALLEL.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  line.innerHTML = `Parallel: <b>${CUR_SYM[cur]}1 ≈ ${fmtNGN(par)}</b>` +
+  line.innerHTML = NairaIcons.icon("street",20) + `Parallel: <b>${CUR_SYM[cur]}1 ≈ ${fmtNGN(par)}</b>` +
     (prem !== null ? ` &nbsp;<span class="par-prem">${prem >= 0 ? "+" : ""}${prem.toFixed(1)}% vs official</span>` : "");
   sub.textContent = (cur === "USD"
     ? "Source: Luno USDT/NGN (mid-price) via Naira Lens relay"
@@ -193,12 +204,12 @@ function convert() {
   rows.sort((a, b) => Math.abs(Math.log10(a.n)) - Math.abs(Math.log10(b.n)));
   const show = rows.slice(0, 8).sort((a, b) => b.n - a.n);
   $("buys").innerHTML = show.length
-    ? show.map(r => `<div><span>${r.label}</span><b>× ${r.n >= 100 ? Math.round(r.n).toLocaleString() : r.n.toFixed(1)}</b></div>`).join("")
+    ? show.map(r => `<div><span>${NairaIcons.icon(r.icon,19)}${r.label}</span><b>× ${r.n >= 100 ? Math.round(r.n).toLocaleString() : r.n.toFixed(1)}</b></div>`).join("")
     : `<div><span>Enter an amount to see its Lagos weight.</span></div>`;
   renderParallel();
 }
 
-$("chips").innerHTML = [10, 50, 100, 500, 1000].map(v => `<button class="chip" data-v="${v}">$${v}</button>`).join("");
+$("chips").innerHTML = [10, 50, 100, 500, 1000].map(v => `<button class="chip" data-v="${v}">${NairaIcons.icon("amount",15)}$${v}</button>`).join("");
 document.querySelectorAll(".chip").forEach(ch => ch.onclick = () => { $("cur").value = "USD"; $("amt").value = ch.dataset.v; convert(); });
 $("amt").addEventListener("input", convert);
 $("cur").addEventListener("change", convert);
@@ -209,7 +220,7 @@ $("btnCopy").onclick = async () => {
   const text = cur === "NGN"
     ? `${fmtNGN(lastNGN)} = $${fmtNum(lastNGN / RATES.NGN)} (official rate, Naira Lens)`
     : `${fmtNum(amt)} ${cur} = ${fmtNGN(lastNGN)} at today's official rate (Naira Lens)`;
-  try { await navigator.clipboard.writeText(text); $("btnCopy").textContent = "Copied ✓"; setTimeout(() => $("btnCopy").textContent = "Copy this result", 1600); }
+  try { await navigator.clipboard.writeText(text); $("btnCopy").innerHTML = NairaIcons.icon("check",18) + "Copied"; setTimeout(() => $("btnCopy").innerHTML = NairaIcons.icon("copy",18) + "Copy this result", 1600); }
   catch (e) { $("btnCopy").textContent = text; }
 };
 
@@ -231,7 +242,7 @@ async function loadRate() {
       $("rateSub").textContent = "Official rate · as of " + d.date + " · source: Fawaz Ahmed currency API (fallback feed)";
       convert();
     } catch (e2) {
-      $("rateLine").innerHTML = '<span class="err">Could not load the rate — check your connection and reload.</span>';
+      $("rateLine").innerHTML = NairaIcons.icon("alert",20) + '<span class="err">Could not load the rate — check your connection and reload.</span>';
     }
   }
 }
@@ -261,7 +272,7 @@ async function loadHistory() {
   const chg = ((last.rate - first.rate) / first.rate) * 100;
   const cls = chg > 0.05 ? "up" : chg < -0.05 ? "down" : "";
   const word = chg > 0.05 ? "the dollar gained against the naira" : chg < -0.05 ? "the naira gained against the dollar" : "roughly flat against the dollar";
-  $("chartSub").innerHTML = `Last ~90 days (weekly points): $1 went from ${fmtNGN(first.rate)} (${first.date}) to ${fmtNGN(last.rate)} (${last.date}) — <span class="chg ${cls}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</span>, ${word}. Remember: a rising ₦ number means a weaker naira.`;
+  $("chartSub").innerHTML = NairaIcons.icon("chart",16) + ` Last ~90 days (weekly points): $1 went from ${fmtNGN(first.rate)} (${first.date}) to ${fmtNGN(last.rate)} (${last.date}) — <span class="chg ${cls}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</span>, ${word}. Remember: a rising ₦ number means a weaker naira.`;
 }
 
 loadRate();
@@ -269,7 +280,8 @@ loadParallel();
 loadHistory();
 </script>
 
-<footer class="bangees-more" style="margin-top:44px;background:#081226;color:#e8eefc;padding:22px 16px 26px;text-align:center;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"><nav style="font-size:15px;line-height:2;"><a href="https://iambangees.github.io/bangees-hub/" style="color:#cfe0ff;text-decoration:none;font-weight:600;">More projects by Bangees →</a></nav></footer>
+<footer class="bangees-more" style="margin-top:44px;background:#081226;color:#e8eefc;padding:22px 16px 26px;text-align:center;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"><nav style="font-size:15px;line-height:2;"><a href="https://iambangees.github.io/bangees-hub/" style="color:#cfe0ff;text-decoration:none;font-weight:600;">More projects by Bangees</a></nav></footer>
+<script>document.querySelector(".bangees-more a").insertAdjacentHTML("afterbegin", NairaIcons.icon("sparkles",16)+" ");document.querySelector(".bangees-more a").insertAdjacentHTML("beforeend", " "+NairaIcons.icon("arrow",16));</script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function(){}); }</script>
 </body>
 </html>

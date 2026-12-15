@@ -93,6 +93,16 @@ async function newMockedPage(browser, relay) {
   log("converter note says conversions use the official rate",
     await page.evaluate(() => document.body.textContent.includes("Conversions on this page use the official rate")));
 
+  const iconState = await page.evaluate(() => ({ svgs: document.querySelectorAll('svg.ic').length, text: document.body.innerText, overflow: document.documentElement.scrollWidth - innerWidth }));
+  log("custom SVG icons rendered", iconState.svgs >= 23, String(iconState.svgs));
+  log("zero emoji in DOM", !/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u.test(iconState.text));
+  log("no desktop horizontal overflow", iconState.overflow <= 1, String(iconState.overflow));
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.screenshot({ path: path.join(__dirname, "test-screenshot-desktop.png"), fullPage: true });
+  await page.setViewport({ width: 360, height: 740 });
+  await sleep(300);
+  log("no mobile horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1));
+  await page.screenshot({ path: path.join(__dirname, "test-screenshot-mobile.png"), fullPage: true });
   /* derived estimate for GBP: official £1 = 1000/0.8 = ₦1,250; parallel = 1250 x 1.485 = ₦1,856 */
   await page.select("#cur", "GBP");
   await sleep(300);
