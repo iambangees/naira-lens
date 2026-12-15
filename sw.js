@@ -1,5 +1,5 @@
-const CACHE = "naira-lens-pwa-v8";
-const ASSETS = ["./", "./index.html", "./parallel-helpers.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./banner.png"];
+const CACHE = "naira-lens-pwa-v9";
+const ASSETS = ["./", "./index.html", "./icons.js", "./parallel-helpers.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./banner.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
